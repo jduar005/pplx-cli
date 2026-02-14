@@ -1,55 +1,143 @@
 # pplx - Perplexity AI CLI
 
-A lightweight, single-binary CLI for [Perplexity AI](https://www.perplexity.ai/) built with .NET 10. Features persistent conversations, real-time SSE streaming, source citations, and multiple Sonar models.
+A lightweight, single-binary CLI for [Perplexity AI](https://www.perplexity.ai/) built with .NET 10. Streaming responses, persistent conversations, source citations, and all Sonar models.
 
-## Features
-
-- **Streaming responses** - Real-time SSE streaming, see answers as they arrive
-- **Persistent conversations** - Save, resume, and manage named conversations
-- **Source citations** - Every response includes numbered source URLs
-- **Multiple models** - sonar, sonar-pro, sonar-reasoning, sonar-deep-research
-- **Recency filters** - Limit search to last hour, day, week, month, or year
-- **Single-file binary** - Publish as a self-contained executable (~70MB)
-- **Cross-platform** - Windows, Linux, macOS
-
-## Requirements
-
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) (for building from source)
-- A [Perplexity API key](https://www.perplexity.ai/settings/api)
-
-## Setup
+## Quick Start
 
 ```bash
-# Clone and build
-git clone https://github.com/yourusername/pplx-cli.git
-cd pplx-cli
-dotnet build
+# 1. Get your API key from https://www.perplexity.ai/settings/api
 
-# Set your API key (required)
-export PPLX_API_KEY=pplx-xxxxxxxx          # Linux/macOS
-set PPLX_API_KEY=pplx-xxxxxxxx             # Windows cmd
-$env:PPLX_API_KEY = "pplx-xxxxxxxx"        # PowerShell
+# 2. Clone and publish
+git clone https://github.com/jduar005/pplx-cli.git
+cd pplx-cli
+dotnet publish -r win-x64 -c Release        # or linux-x64, osx-arm64
+
+# 3. Copy binary to somewhere on your PATH
+cp bin/Release/net10.0/win-x64/publish/pplx.exe ~/.local/bin/   # adjust for your OS
+
+# 4. Set your API key (one-time, persists across sessions)
+setx PPLX_API_KEY "pplx-your-key-here"      # Windows (restart terminal after)
+# or add to ~/.bashrc or ~/.zshrc:
+export PPLX_API_KEY=pplx-your-key-here       # Linux/macOS
+
+# 5. Ask something
+pplx ask "What is quantum computing?"
 ```
 
-> **Security**: The API key is read from the environment variable only. It is never written to disk or stored in config files.
+## Installation
+
+### Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) (build from source)
+- A [Perplexity API key](https://www.perplexity.ai/settings/api)
+
+### Build from source
+
+```bash
+git clone https://github.com/jduar005/pplx-cli.git
+cd pplx-cli
+dotnet publish -r win-x64 -c Release
+```
+
+This produces a single self-contained `pplx.exe` (~37MB) at:
+```
+bin/Release/net10.0/win-x64/publish/pplx.exe
+```
+
+No .NET runtime needed on the target machine.
+
+**Platform targets:**
+
+| OS | Runtime ID | Binary |
+|----|-----------|--------|
+| Windows x64 | `win-x64` | `pplx.exe` |
+| Linux x64 | `linux-x64` | `pplx` |
+| macOS Apple Silicon | `osx-arm64` | `pplx` |
+| macOS Intel | `osx-x64` | `pplx` |
+
+### Add to PATH
+
+Copy the published binary to a directory on your PATH:
+
+**Windows:**
+```powershell
+copy bin\Release\net10.0\win-x64\publish\pplx.exe %USERPROFILE%\.local\bin\
+```
+
+**Linux/macOS:**
+```bash
+cp bin/Release/net10.0/linux-x64/publish/pplx ~/.local/bin/
+chmod +x ~/.local/bin/pplx
+```
+
+Verify it works:
+```bash
+pplx --version
+```
+
+### Download prebuilt binary
+
+Check [Releases](https://github.com/jduar005/pplx-cli/releases) for prebuilt binaries (when available).
+
+## API Key
+
+The API key is provided via the `PPLX_API_KEY` environment variable at **runtime**. It is never baked into the binary, stored in config files, or written to disk.
+
+**Set it once (persists across terminal sessions):**
+
+```powershell
+# Windows (cmd) - restart terminal after
+setx PPLX_API_KEY "pplx-your-key-here"
+
+# Windows (PowerShell) - restart terminal after
+[System.Environment]::SetEnvironmentVariable("PPLX_API_KEY", "pplx-your-key-here", "User")
+```
+
+```bash
+# Linux/macOS - add to ~/.bashrc, ~/.zshrc, or ~/.profile
+echo 'export PPLX_API_KEY=pplx-your-key-here' >> ~/.bashrc
+source ~/.bashrc
+```
+
+**Or set it per-session:**
+```bash
+export PPLX_API_KEY=pplx-your-key-here       # Linux/macOS
+set PPLX_API_KEY=pplx-your-key-here           # Windows cmd
+$env:PPLX_API_KEY = "pplx-your-key-here"      # PowerShell
+```
+
+If the key is missing, `pplx` tells you exactly what to do:
+```
+PPLX_API_KEY environment variable is not set.
+  Windows:  set PPLX_API_KEY=pplx-xxxxxxxx
+  Linux:    export PPLX_API_KEY=pplx-xxxxxxxx
+```
+
+Get your key at [perplexity.ai/settings/api](https://www.perplexity.ai/settings/api).
 
 ## Usage
 
-### One-shot questions
+### Ask a question (one-shot)
 
 ```bash
 pplx ask "What is quantum computing?"
 pplx ask "Latest AI news" -m sonar-pro
 pplx ask "Recent events" --recency day
-pplx ask "Explain transformers" -c research    # Save to named conversation
+```
+
+Save the exchange to a named conversation with `-c`:
+```bash
+pplx ask "Explain transformers" -c research
+pplx ask "How do they compare to RNNs?" -c research   # continues the conversation
 ```
 
 ### Interactive chat (REPL)
 
 ```bash
-pplx chat                                      # New conversation
-pplx chat work                                 # Resume named conversation
-pplx chat -m sonar-reasoning                   # Use specific model
+pplx chat                           # new conversation (auto-named)
+pplx chat work                      # resume or create "work" conversation
+pplx chat -m sonar-reasoning        # use a specific model
+pplx chat -s "You are an expert."   # set a system prompt
 ```
 
 Type `exit` or press `Ctrl+C` to quit. Conversations are auto-saved after each exchange.
@@ -57,10 +145,10 @@ Type `exit` or press `Ctrl+C` to quit. Conversations are auto-saved after each e
 ### Manage conversations
 
 ```bash
-pplx list                        # List saved conversations
-pplx show work                   # Print full conversation history
-pplx delete work                 # Delete (with confirmation)
-pplx delete work -y              # Delete (skip confirmation)
+pplx list                           # list all saved conversations
+pplx show work                      # print full conversation history
+pplx delete work                    # delete (asks for confirmation)
+pplx delete work -y                 # delete (skip confirmation)
 ```
 
 ### List models
@@ -91,38 +179,38 @@ Optional config file at `~/.pplx/config.json`:
 }
 ```
 
-Conversations are stored as JSON at `~/.pplx/conversations/{name}.json`.
+This file is created automatically when needed. You can also create it manually.
 
-## Build & Publish
+**Data locations:**
 
-```bash
-# Debug build
-dotnet build
+| What | Where |
+|------|-------|
+| Config | `~/.pplx/config.json` |
+| Conversations | `~/.pplx/conversations/{name}.json` |
+| API key | `PPLX_API_KEY` environment variable (not on disk) |
 
-# Single-file self-contained binary
-dotnet publish -r win-x64 -c Release         # Windows
-dotnet publish -r linux-x64 -c Release        # Linux
-dotnet publish -r osx-arm64 -c Release        # macOS Apple Silicon
-```
-
-The output binary is at `bin/Release/net10.0/{rid}/publish/pplx` (or `pplx.exe` on Windows).
-
-## Architecture
+## Command Reference
 
 ```
-~15 files, ~750 lines of C#
+pplx ask <question>     Ask a one-shot question
+  -c, --conversation    Save to named conversation
+  -m, --model           Model to use (default: sonar)
+  -s, --system          System prompt
+  --recency             Search recency filter (hour, day, week, month, year)
 
-Program.cs                    DI wiring + command registration
-Commands/                     Spectre.Console.Cli commands (ask, chat, list, show, delete, models)
-Services/
-  PerplexityClient.cs         SSE streaming via IAsyncEnumerable<StreamResponse>
-  ConversationStore.cs        JSON file CRUD in ~/.pplx/conversations/
-  ConfigService.cs            Config load/save from ~/.pplx/config.json
-Models/                       DTOs for API request/response, conversations, config
-Infrastructure/               Spectre.Console.Cli ↔ MS DI bridge
+pplx chat [name]        Interactive conversation (REPL)
+  -m, --model           Model to use
+  -s, --system          System prompt
+
+pplx list               List saved conversations
+pplx show <name>        Show conversation history
+pplx delete <name>      Delete a saved conversation
+  -y, --yes             Skip confirmation
+
+pplx models             List available Sonar models
+pplx --version          Show version
+pplx --help             Show help
 ```
-
-**Dependencies**: Spectre.Console (terminal UI), Microsoft.Extensions.DependencyInjection, Microsoft.Extensions.Http. Everything else is built into .NET 10.
 
 ## License
 
